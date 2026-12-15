@@ -176,6 +176,54 @@ describe("Personal device sign-in", () => {
     expect(times[1] - times[0]).toBe(10000);
   });
 
+  it("recovers when headers arrive but the response body times out", async () => {
+    captureConsole();
+    vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+      const controller = new AbortController();
+      setTimeout(
+        () => controller.abort(new DOMException("Timed out", "TimeoutError")),
+        ms,
+      );
+      return controller.signal;
+    });
+    const polls: number[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url === metadata.device_authorization_endpoint)
+          return Response.json(grant);
+        polls.push(Date.now());
+        if (polls.length === 1) {
+          return new Response(
+            new ReadableStream({
+              start(controller) {
+                controller.enqueue(
+                  new TextEncoder().encode('{"access_token":'),
+                );
+                init!.signal!.addEventListener("abort", () =>
+                  controller.error(
+                    new DOMException("Body aborted", "AbortError"),
+                  ),
+                );
+              },
+            }),
+          );
+        }
+        return Response.json({
+          access_token: "after-body-timeout",
+          scope: "read",
+        });
+      }),
+    );
+    const { requestDeviceToken } = await import("../src/utils/oauthDevice.ts");
+    const result = requestDeviceToken(metadata, "client");
+    await vi.runAllTimersAsync();
+    await expect(result).resolves.toMatchObject({
+      access_token: "after-body-timeout",
+    });
+    expect(polls[1] - polls[0]).toBe(40_000);
+  });
+
   it("does not start polling when discovery lacks device authorization", async () => {
     const fetch = vi.fn();
     vi.stubGlobal("fetch", fetch);

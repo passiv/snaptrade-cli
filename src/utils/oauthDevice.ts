@@ -62,6 +62,8 @@ export async function requestDeviceToken(
     );
     if (Date.now() >= deadline) break;
     let poll: Response;
+    let payload: unknown;
+    const signal = AbortSignal.timeout(Math.min(30_000, deadline - Date.now()));
     try {
       poll = await fetch(metadata.token_endpoint, {
         method: "POST",
@@ -71,16 +73,20 @@ export async function requestDeviceToken(
           device_code: device.device_code,
           client_id: clientId,
         }),
-        signal: AbortSignal.timeout(Math.min(30_000, deadline - Date.now())),
+        signal,
       });
+      // A timeout can interrupt either the headers or the response body.
+      payload = await poll.json();
     } catch (error) {
-      if (error instanceof Error && error.name === "TimeoutError") {
+      if (
+        (error instanceof Error && error.name === "TimeoutError") ||
+        (signal.aborted && signal.reason?.name === "TimeoutError")
+      ) {
         intervalMs *= 2;
         continue;
       }
       throw error;
     }
-    const payload: unknown = await poll.json();
     if (poll.ok) return tokenResponse.parse(payload);
     const parsed = z.object({ error: z.string() }).safeParse(payload);
     const code = parsed.success ? parsed.data.error : "unknown_error";
