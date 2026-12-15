@@ -25,6 +25,14 @@ When you run `snaptrade <command>` for the first time, the CLI asks how you want
 
 ---
 
+For a cloud computer, SSH session, or browser that blocks the local callback, run:
+
+```sh
+snaptrade login --device
+```
+
+Open the printed URL in any browser, enter the displayed code, and approve the SnapTrade CLI request. The CLI finishes sign-in by polling SnapTrade; it does not open a browser or listen on `127.0.0.1`. Device sign-in is also available during Personal account setup. It currently provides **read-only** OAuth access. Trading requires browser OAuth (`snaptrade login --browser`) or a Personal API-key profile. Device sign-in must be enabled for the CLI on the SnapTrade server.
+
 Once authentication is set, call `snaptrade connect` to connect a new account. For Commercial client ID and consumer key profiles, this will register a new SnapTrade user if one does not exist yet. For Personal OAuth and Personal client ID and consumer key profiles, the CLI uses the authenticated Personal user implicitly. In all cases, the command opens the Connection Portal in your default browser. Pick a broker of your choice to finish the connection process. If you don't have/want to use a live account, you can register an Alpaca paper account with just an email and choose Alpaca Paper in the Connection Portal.
 
 > [!NOTE]

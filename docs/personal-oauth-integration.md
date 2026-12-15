@@ -259,3 +259,9 @@ For Personal OAuth records, store OAuth token fields only. Do not retain stale C
 - Your SDK uses `SnaptradeAuth.oauth`.
 - Your Personal OAuth path does not create SnapTrade users or store `userSecret`.
 - Your UI explains that Personal OAuth currently supports read and connection-management workflows.
+
+## Cloud and remote CLI sign-in
+
+Run `snaptrade login --device` to use RFC 8628 device authorization instead of a loopback callback. Discovery must advertise `device_authorization_endpoint`. The CLI sends its public client ID and `scope=read`, displays the verification URL and user code, then polls the token endpoint after each server-provided interval. It handles pending approval, slow-down, denial and expiry without saving incomplete credentials. Token refresh and revocation use the same client ID as browser OAuth.
+
+The server must enable `oauth-partner-device-flow` for the partner that owns the existing CLI OAuth application before release. Existing browser sign-in remains available with `snaptrade login --browser`. Device tokens are read-only under the current server policy; the CLI does not try a loopback browser flow when a device profile attempts to trade.

@@ -5,6 +5,7 @@ import { CONFIG_FILE } from "./settings.ts";
 export type AuthChoice = {
   accountType: "personal" | "commercial";
   authMode: "oauth" | "apiKey";
+  oauthFlow?: "browser" | "device";
 };
 
 export function printSetupIntro(): void {
@@ -30,7 +31,7 @@ export function printSetupIntro(): void {
 
 If you don't have a SnapTrade account yet, create one at https://dashboard.snaptrade.com/signup.
 
-Personal users can sign in with SnapTrade OAuth in the browser or use their SnapTrade client ID and consumer key.
+Personal users can sign in with SnapTrade OAuth using a browser callback or a device code, or use their SnapTrade client ID and consumer key.
 
 Commercial users can use their SnapTrade client ID and consumer key.
 
@@ -72,6 +73,12 @@ export async function promptAuthMode(): Promise<AuthChoice> {
         description: "Sign in with your browser using SnapTrade OAuth.",
       },
       {
+        name: "OAuth device code (cloud or remote computer, read-only)",
+        value: "device" as const,
+        description:
+          "Approve sign-in in any browser. No local callback required.",
+      },
+      {
         name: "Client ID and consumer key",
         value: "apiKey" as const,
         description: "Use your Personal SnapTrade credentials.",
@@ -81,6 +88,7 @@ export async function promptAuthMode(): Promise<AuthChoice> {
 
   return {
     accountType: "personal",
-    authMode,
+    authMode: authMode === "device" ? "oauth" : authMode,
+    ...(authMode === "device" ? { oauthFlow: "device" as const } : {}),
   };
 }

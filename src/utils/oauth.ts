@@ -6,6 +6,7 @@ import open from "open";
 import { confirm } from "@inquirer/prompts";
 import { createRequire } from "module";
 import { getProfile, saveProfile, type ProfileData } from "./settings.ts";
+import { requestDeviceToken } from "./oauthDevice.ts";
 import { renderOAuthPage } from "./oauthPage.ts";
 
 const require = createRequire(import.meta.url);
@@ -28,9 +29,10 @@ type OAuthMetadata = {
   authorization_endpoint: string;
   token_endpoint: string;
   revocation_endpoint?: string;
+  device_authorization_endpoint?: string;
 };
 
-type OAuthTokenResponse = {
+export type OAuthTokenResponse = {
   access_token: string;
   refresh_token?: string;
   expires_in?: number;
@@ -206,10 +208,8 @@ async function waitForOAuthCallback(
           "Content-Type": "text/html; charset=utf-8",
           "Cache-Control": "no-store",
         });
-        res.end(
-          renderOAuthPage("denied"),
-          () =>
-            finish(new Error(`SnapTrade OAuth authorization failed: ${error}`)),
+        res.end(renderOAuthPage("denied"), () =>
+          finish(new Error(`SnapTrade OAuth authorization failed: ${error}`)),
         );
         return;
       }
@@ -218,9 +218,8 @@ async function waitForOAuthCallback(
           "Content-Type": "text/html; charset=utf-8",
           "Cache-Control": "no-store",
         });
-        res.end(
-          renderOAuthPage("invalid"),
-          () => finish(new Error("Invalid SnapTrade OAuth callback.")),
+        res.end(renderOAuthPage("invalid"), () =>
+          finish(new Error("Invalid SnapTrade OAuth callback.")),
         );
         return;
       }
@@ -229,10 +228,7 @@ async function waitForOAuthCallback(
         "Content-Type": "text/html; charset=utf-8",
         "Cache-Control": "no-store",
       });
-      res.end(
-        renderOAuthPage("authorized"),
-        () => finish(null, code),
-      );
+      res.end(renderOAuthPage("authorized"), () => finish(null, code));
     });
 
     server.on("connection", (socket) => {
@@ -257,9 +253,16 @@ async function waitForOAuthCallback(
   });
 }
 
-export async function loginWithOAuth(): Promise<void> {
+export async function loginWithOAuth(
+  flow: "browser" | "device" = getProfile().oauthFlow ?? "browser",
+): Promise<void> {
   const profile = getProfile();
   const metadata = await getOAuthMetadata(profile);
+  if (flow === "device") {
+    const token = await requestDeviceToken(metadata, OAUTH_CLIENT_ID);
+    saveOAuthLogin(token, flow);
+    return;
+  }
   const state = base64Url(crypto.randomBytes(32));
   const codeVerifier = base64Url(crypto.randomBytes(64));
   const codeChallenge = base64Url(
@@ -290,7 +293,15 @@ export async function loginWithOAuth(): Promise<void> {
     }),
   );
 
+  saveOAuthLogin(token, flow);
+}
+
+function saveOAuthLogin(
+  token: OAuthTokenResponse,
+  flow: "browser" | "device",
+): void {
   saveProfile({
+    oauthFlow: flow,
     accountType: "personal",
     authMode: "oauth",
     oauthAccessToken: token.access_token,
@@ -303,7 +314,11 @@ export async function loginWithOAuth(): Promise<void> {
     oauthEmail: emailFromToken(token),
   });
   console.log(chalk.green("SnapTrade OAuth login complete.\n"));
-  if (!token.scope?.split(/\s+/).includes("trade")) {
+  if (flow === "device") {
+    console.log(
+      "Device sign-in provides read access. Trading requires browser OAuth or Personal API keys.\n",
+    );
+  } else if (!token.scope?.split(/\s+/).includes("trade")) {
     console.warn(
       chalk.yellow(
         "SnapTrade did not confirm the trade scope for this OAuth app. Trading commands remain unavailable.",
@@ -386,6 +401,11 @@ export async function refreshOAuthToken(force = false): Promise<string | null> {
 export async function ensureOAuthLogin(
   requiredScope: "read" | "trade" = "read",
 ): Promise<void> {
+  if (requiredScope === "trade" && getProfile().oauthFlow === "device") {
+    throw new Error(
+      "Device sign-in is read-only. Use snaptrade login --browser on a computer that supports the local callback, or a Personal API-key profile, to trade.",
+    );
+  }
   let token: string | null = null;
   try {
     token = await refreshOAuthToken();

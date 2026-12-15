@@ -98,7 +98,7 @@ async function initializeSnaptrade(version: string): Promise<SnaptradeClient> {
       : await promptAuthMode();
 
   if (authChoice.authMode === "oauth") {
-    saveProfile({ accountType: "personal", authMode: "oauth" });
+    saveProfile(authChoice);
     clearProfileFields(["clientId", "consumerKey", "userId", "userSecret"]);
     await ensureOAuthLogin();
     return new Snaptrade({

@@ -15,6 +15,7 @@ import { brokersCommand } from "./brokers.ts";
 import { ordersCommand } from "./orders.ts";
 import { instrumentsCommand } from "./instruments.ts";
 import { profilesCommand } from "./profiles.ts";
+import { loginCommand } from "./login.ts";
 import { logoutCommand } from "./logout.ts";
 
 export function registerCommands(
@@ -22,6 +23,7 @@ export function registerCommands(
   snaptrade: SnaptradeClient,
 ): void {
   program.addCommand(statusCommand(snaptrade));
+  program.addCommand(loginCommand());
   program.addCommand(logoutCommand());
   program.addCommand(brokersCommand(snaptrade));
   program.addCommand(connectCommand(snaptrade));

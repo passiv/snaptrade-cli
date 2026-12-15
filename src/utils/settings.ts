@@ -14,6 +14,7 @@ export type ProfileData = {
   clientId?: string;
   consumerKey?: string;
   // Personal OAuth credentials
+  oauthFlow?: "browser" | "device";
   oauthAccessToken?: string;
   oauthRefreshToken?: string;
   oauthExpiresAt?: string;
